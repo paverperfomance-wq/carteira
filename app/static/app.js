@@ -22,7 +22,7 @@ $$('.nav').forEach(n => n.addEventListener('click', () => {
   n.classList.add('active');
   $('#tab-' + n.dataset.tab).classList.add('active');
   $('#pageTitle').textContent = n.textContent;
-  const subs = {dashboard:'Visão geral das suas finanças', despesas:'Lance e acompanhe seus gastos', investimentos:'Acompanhe bolsa e criptomoedas em tempo real', contas:'Gerencie bancos e devedores'};
+  const subs = {dashboard:'Visão geral das suas finanças', despesas:'Lance e acompanhe seus gastos', investimentos:'Acompanhe bolsa e criptomoedas em tempo real', contas:'Gerencie bancos e devedores', credores:'Pessoas e contas que você ainda tem a pagar'};
   $('.topbar .muted').textContent = subs[n.dataset.tab] || '';
 }));
 
@@ -35,6 +35,7 @@ async function loadSummary() {
   $('#sBanks').textContent = BRL(s.banks_total);
   $('#sExpenses').textContent = BRL(s.expenses_month);
   $('#sDebtors').textContent = BRL(s.debtors_pending);
+  $('#sCreditors').textContent = BRL(s.creditors_pending || 0);
   $('#sMonth').textContent = 'mês ' + s.month;
   $('#expenseMonth').value = s.month;
 }
@@ -142,6 +143,42 @@ async function markDebtor(id, status){
 }
 async function delDebtor(id){ await api('/api/debtors/'+id,{method:'DELETE'}); loadDebtors(); loadSummary(); }
 
+// Creditors
+let creditorsCache = [];
+async function loadCreditors() {
+  const list = await api('/api/creditors');
+  creditorsCache = list;
+  const tb = $('#creditorList');
+  const pend = list.filter(x => x.status === 'pendente').reduce((a,x)=>a+x.amount, 0);
+  $('#creditorTotal').textContent = BRL(pend) + ' pendente' + (list.some(x=>x.status==='pendente') ? '' : '');
+  if (!list.length) { tb.innerHTML = '<tr><td colspan="6" class="empty">Nenhum credor ou conta a pagar.</td></tr>'; return; }
+  tb.innerHTML = list.map(c => `
+    <tr>
+      <td>${esc(c.name)}</td>
+      <td class="num">${BRL(c.amount)}</td>
+      <td class="muted">${esc(c.due_date||'—')}</td>
+      <td class="muted">${esc(c.note||'')}</td>
+      <td><span class="badge ${esc(c.status)}">${esc(c.status)}</span></td>
+      <td style="white-space:nowrap">
+        ${c.status==='pendente' ? `<button class="btn-sm btn-ok" onclick="markCreditor(${c.id},'pago')">Pago</button>` : `<button class="btn-sm" onclick="markCreditor(${c.id},'pendente')">Reabrir</button>`}
+        <button class="btn-sm btn-danger" onclick="delCreditor(${c.id})">Excluir</button>
+      </td>
+    </tr>`).join('');
+}
+$('#creditorForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f=e.target;
+  await api('/api/creditors',{method:'POST', body:JSON.stringify({name:f.name.value, amount:parseFloat(f.amount.value), due_date:f.due_date.value, note:f.note.value, status:'pendente'})});
+  f.reset(); toast('Credor adicionado'); loadCreditors(); loadSummary();
+});
+async function markCreditor(id, status){
+  const c = creditorsCache.find(x => x.id === id);
+  if (!c) return;
+  await api('/api/creditors/'+id,{method:'PUT', body:JSON.stringify({name:c.name, amount:c.amount, note:c.note||'', due_date:c.due_date||'', status})});
+  loadCreditors(); loadSummary();
+}
+async function delCreditor(id){ await api('/api/creditors/'+id,{method:'DELETE'}); loadCreditors(); loadSummary(); }
+
 // Watchlist & Quotes
 async function loadQuotes() {
   try {
@@ -243,7 +280,7 @@ async function init() {
   const today = new Date().toISOString().slice(0,10);
   $('#expenseForm').date.value = today;
   $('#expenseMonth').value = today.slice(0,7);
-  await Promise.all([loadSummary(), loadExpenses(), loadBanks(), loadDebtors(), loadQuotes()]);
+  await Promise.all([loadSummary(), loadExpenses(), loadBanks(), loadDebtors(), loadCreditors(), loadQuotes()]);
   setInterval(loadQuotes, 30000);
   setInterval(loadSummary, 60000);
 }

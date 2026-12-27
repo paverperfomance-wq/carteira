@@ -18,6 +18,7 @@
         <a class="nav" data-tab="despesas">Despesas</a>
         <a class="nav" data-tab="investimentos">Investimentos</a>
         <a class="nav" data-tab="contas">Contas & Devedores</a>
+        <a class="nav" data-tab="credores">Credores</a>
       </nav>
       <div class="sidebar-foot">
         <div class="dot-live"></div><span>Monitoramento ativo</span>
@@ -40,6 +41,7 @@
           <div class="card stat"><div class="stat-label">Saldo em bancos</div><div class="stat-value" id="sBanks">R$ 0,00</div><div class="stat-sub muted">soma das contas</div></div>
           <div class="card stat"><div class="stat-label">Despesas no mês</div><div class="stat-value red" id="sExpenses">R$ 0,00</div><div class="stat-sub muted" id="sMonth">—</div></div>
           <div class="card stat"><div class="stat-label">A receber (devedores)</div><div class="stat-value green" id="sDebtors">R$ 0,00</div><div class="stat-sub muted">pendentes</div></div>
+          <div class="card stat"><div class="stat-label">A pagar (credores)</div><div class="stat-value yellow" id="sCreditors">R$ 0,00</div><div class="stat-sub muted">pendentes</div></div>
           <div class="card stat"><div class="stat-label">Valor em investimentos</div><div class="stat-value blue" id="sInvest">US$ 0,00</div><div class="stat-sub muted">cotações ao vivo</div></div>
         </div>
         <div class="grid2">
@@ -134,6 +136,25 @@
               <button class="btn" type="submit">+ Adicionar</button>
             </form>
             <div class="table-wrap mt"><table class="table"><thead><tr><th>Nome</th><th>Valor</th><th>Nota</th><th>Status</th><th></th></tr></thead><tbody id="debtorList"></tbody></table></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-credores" class="tab">
+        <div class="grid2">
+          <div class="card">
+            <div class="card-head"><h3>Novo credor / conta a pagar</h3></div>
+            <form id="creditorForm" class="form">
+              <label>Nome (pessoa ou conta)<input type="text" name="name" placeholder="Ex: Cartão de crédito, João, Aluguel" required></label>
+              <label>Valor (R$)<input type="number" name="amount" step="0.01" min="0.01" required></label>
+              <label>Vencimento (opcional)<input type="date" name="due_date"></label>
+              <label>Observação<input type="text" name="note" placeholder="Opcional"></label>
+              <button class="btn" type="submit">+ Adicionar</button>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Pendências a pagar</h3><span class="muted small" id="creditorTotal">R$ 0,00</span></div>
+            <div class="table-wrap"><table class="table"><thead><tr><th>Nome</th><th>Valor</th><th>Vencimento</th><th>Nota</th><th>Status</th><th></th></tr></thead><tbody id="creditorList"></tbody></table></div>
           </div>
         </div>
       </section>

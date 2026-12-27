@@ -10,6 +10,7 @@ Aplicativo local (1-clique no Pinokio) para controle financeiro pessoal em tempo
 - **Investimentos ao vivo**: monitore ações B3/EUA (Yahoo Finance) e criptomoedas (CoinGecko) com atualização automática a cada 30 segundos, variação 24h e total por posição.
 - **Contas de banco**: registre saldos das suas contas e veja o total consolidado.
 - **Devedores**: controle quem deve você, valores pendentes e marque como recebido.
+- **Credores**: registre pessoas ou contas que você ainda tem a pagar (com vencimento e observação), marque como pago e veja o total a pagar.
 - **Dashboard**: visão geral com totais (bancos, despesas do mês, a receber, investimentos).
 - **Local e privado**: dados salvos em SQLite no seu PC (`app/data/carteira.db`), sem login e sem nuvem.
 
@@ -65,6 +66,14 @@ curl http://127.0.0.1:PORT/api/debtors
 curl -X POST http://127.0.0.1:PORT/api/debtors -H "Content-Type: application/json" -d '{"name":"João","amount":200,"note":"Almoço","status":"pendente"}'
 curl -X PUT http://127.0.0.1:PORT/api/debtors/1 -H "Content-Type: application/json" -d '{"name":"João","amount":200,"note":"Almoço","status":"pago"}'
 curl -X DELETE http://127.0.0.1:PORT/api/debtors/1
+```
+
+### Credores (contas a pagar)
+```bash
+curl http://127.0.0.1:PORT/api/creditors
+curl -X POST http://127.0.0.1:PORT/api/creditors -H "Content-Type: application/json" -d '{"name":"Cartão de crédito","amount":350.50,"due_date":"2026-12-30","note":"Fatura","status":"pendente"}'
+curl -X PUT http://127.0.0.1:PORT/api/creditors/1 -H "Content-Type: application/json" -d '{"name":"Cartão de crédito","amount":350.50,"due_date":"2026-12-30","note":"Fatura","status":"pago"}'
+curl -X DELETE http://127.0.0.1:PORT/api/creditors/1
 ```
 
 ### Watchlist / Cotações

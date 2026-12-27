@@ -50,6 +50,7 @@ nav { display:flex; flex-direction:column; gap:6px; flex:1; }
 .stat-value.red { color:var(--red); }
 .stat-value.green { color:var(--green); }
 .stat-value.blue { color:#8bb2ff; }
+.stat-value.yellow { color:var(--yellow); }
 .stat-sub { margin-top:8px; font-size:12px; }
 
 .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:18px; }

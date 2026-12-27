@@ -42,6 +42,15 @@ def init_db():
         status TEXT DEFAULT 'pendente',
         updated_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
+    CREATE TABLE IF NOT EXISTS creditors (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        amount REAL NOT NULL,
+        note TEXT DEFAULT '',
+        due_date TEXT DEFAULT '',
+        status TEXT DEFAULT 'pendente',
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
     CREATE TABLE IF NOT EXISTS watchlist (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         type TEXT NOT NULL,
@@ -72,6 +81,13 @@ class DebtorIn(BaseModel):
     name: str
     amount: float
     note: Optional[str] = ""
+    status: Optional[str] = "pendente"
+
+class CreditorIn(BaseModel):
+    name: str
+    amount: float
+    note: Optional[str] = ""
+    due_date: Optional[str] = ""
     status: Optional[str] = "pendente"
 
 class WatchIn(BaseModel):
@@ -191,6 +207,41 @@ def upd_debtor(did: int, d: DebtorIn):
 def del_debtor(did: int):
     conn = db()
     conn.execute("DELETE FROM debtors WHERE id=?", (did,))
+    conn.commit()
+    conn.close()
+    return {"ok": True}
+
+# Creditors
+@app.get("/api/creditors")
+def list_creditors():
+    conn = db()
+    data = rows(conn.execute("SELECT * FROM creditors ORDER BY status ASC, due_date ASC, id DESC"))
+    conn.close()
+    return data
+
+@app.post("/api/creditors")
+def add_creditor(d: CreditorIn):
+    conn = db()
+    cur = conn.execute("INSERT INTO creditors(name,amount,note,due_date,status,updated_at) VALUES(?,?,?,?,?,CURRENT_TIMESTAMP)",
+                       (d.name, d.amount, d.note or "", d.due_date or "", d.status or "pendente"))
+    conn.commit()
+    rid = cur.lastrowid
+    conn.close()
+    return {"id": rid}
+
+@app.put("/api/creditors/{cid}")
+def upd_creditor(cid: int, d: CreditorIn):
+    conn = db()
+    conn.execute("UPDATE creditors SET name=?,amount=?,note=?,due_date=?,status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                 (d.name, d.amount, d.note or "", d.due_date or "", d.status or "pendente", cid))
+    conn.commit()
+    conn.close()
+    return {"ok": True}
+
+@app.delete("/api/creditors/{cid}")
+def del_creditor(cid: int):
+    conn = db()
+    conn.execute("DELETE FROM creditors WHERE id=?", (cid,))
     conn.commit()
     conn.close()
     return {"ok": True}
@@ -365,10 +416,11 @@ def summary():
     conn = db()
     banks = conn.execute("SELECT COALESCE(SUM(balance),0) as t FROM banks").fetchone()["t"]
     debtors = conn.execute("SELECT COALESCE(SUM(amount),0) as t FROM debtors WHERE status='pendente'").fetchone()["t"]
+    creditors = conn.execute("SELECT COALESCE(SUM(amount),0) as t FROM creditors WHERE status='pendente'").fetchone()["t"]
     month = time.strftime("%Y-%m")
     expenses_month = conn.execute("SELECT COALESCE(SUM(amount),0) as t FROM expenses WHERE substr(date,1,7)=?", (month,)).fetchone()["t"]
     conn.close()
-    return {"banks_total": banks, "debtors_pending": debtors, "expenses_month": expenses_month, "month": month}
+    return {"banks_total": banks, "debtors_pending": debtors, "creditors_pending": creditors, "expenses_month": expenses_month, "month": month}
 
 # Static
 app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")), name="static")
