@@ -1,0 +1,5 @@
+﻿{
+  "title": "Carteira",
+  "description": "Dashboard financeiro local: lance despesas em tempo real, monitore ações (B3/EUA) e criptomoedas ao vivo, e acompanhe contas bancárias e devedores. Dados salvos localmente em SQLite.",
+  "icon": "icon.png"
+}

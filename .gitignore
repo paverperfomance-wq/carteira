@@ -1,0 +1,16 @@
+﻿app/env/
+app/data/
+app/__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+logs/
+.clinerules
+.cursorrules
+.geminiignore
+.windsurfrules
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+QWEN.md
+SPEC.md
