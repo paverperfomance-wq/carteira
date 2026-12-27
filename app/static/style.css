@@ -101,6 +101,16 @@ input:focus, select:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgb
 }
 .toast.show { opacity:1; transform:translateY(0); }
 .empty { color:var(--muted); padding:20px 10px; text-align:center; }
+.autocomplete { position:relative; }
+.suggest { position:absolute; z-index:20; left:0; right:0; top:100%; background:#1b2435; border:1px solid #34445f; border-radius:10px; box-shadow:var(--shadow); max-height:260px; overflow:auto; display:none; margin-top:4px; }
+.suggest.show { display:block; }
+.suggest-item { padding:10px 13px; cursor:pointer; display:flex; justify-content:space-between; gap:10px; border-bottom:1px solid #26324a; }
+.suggest-item:last-child { border-bottom:0; }
+.suggest-item:hover { background:#26324a; }
+.suggest-item .sym { font-weight:600; color:#aecdff; }
+.suggest-item .nm { color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.suggest-item .tp { font-size:10px; text-transform:uppercase; color:var(--muted); }
+.suggestion-link { color:#aecdff; cursor:pointer; text-decoration:underline; }
 
 @media (max-width: 1200px) { .cards { grid-template-columns:repeat(2,1fr); } .grid2 { grid-template-columns:1fr; } }
 @media (max-width: 800px) {

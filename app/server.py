@@ -16,6 +16,7 @@ def db():
     return conn
 
 def init_db():
+    fresh = not os.path.exists(DB_PATH)
     conn = db()
     c = conn.cursor()
     c.executescript("""
@@ -48,6 +49,9 @@ def init_db():
         quantity REAL NOT NULL DEFAULT 0
     );
     """)
+    if fresh:
+        for t, s in [("stock","PETR4.SA"),("stock","VALE3.SA"),("stock","ITUB4.SA"),("stock","AAPL"),("crypto","BTC"),("crypto","ETH")]:
+            c.execute("INSERT INTO watchlist(type,symbol,quantity) VALUES(?,?,0)", (t, s))
     conn.commit()
     conn.close()
 
@@ -209,6 +213,15 @@ def add_watch(w: WatchIn):
     conn.close()
     return {"id": rid}
 
+@app.put("/api/watchlist/{wid}")
+def upd_watch(wid: int, w: WatchIn):
+    conn = db()
+    conn.execute("UPDATE watchlist SET type=?, symbol=?, quantity=? WHERE id=?",
+                 (w.type.lower(), w.symbol.upper().strip(), w.quantity or 0, wid))
+    conn.commit()
+    conn.close()
+    return {"ok": True}
+
 @app.delete("/api/watchlist/{wid}")
 def del_watch(wid: int):
     conn = db()
@@ -217,39 +230,117 @@ def del_watch(wid: int):
     conn.close()
     return {"ok": True}
 
-# Market quotes
+CRYPTO_MAP = {
+    "btc":"bitcoin","eth":"ethereum","sol":"solana","bnb":"binancecoin","xrp":"ripple",
+    "ada":"cardano","doge":"dogecoin","usdt":"tether","usdc":"usd-coin","ton":"the-open-network",
+    "matic":"matic-network","dot":"polkadot","ltc":"litecoin","link":"chainlink","avax":"avalanche-2",
+    "uni":"uniswap","atom":"cosmos","near":"near","arb":"arbitrum","op":"optimism","pepe":"pepe",
+    "shib":"shiba-inu","trx":"tron","etc":"ethereum-classic","fil":"filecoin","apt":"aptos","sui":"sui"
+}
+
+def yahoo_search(query: str):
+    try:
+        r = requests.get("https://query1.finance.yahoo.com/v1/finance/search",
+                         params={"q": query, "quotesCount": 8, "newsCount": 0},
+                         headers={"User-Agent":"Mozilla/5.0"}, timeout=8)
+        r.raise_for_status()
+        r.encoding = "utf-8"
+        out = []
+        for q in r.json().get("quotes", []):
+            sym = q.get("symbol", "")
+            out.append({"symbol": sym, "name": q.get("longname") or q.get("shortname") or "",
+                        "exchange": q.get("exchange") or "", "type": "crypto" if "-USD" in sym else "stock"})
+        return out
+    except Exception:
+        return []
+
+def coingecko_search(query: str):
+    try:
+        r = requests.get("https://api.coingecko.com/api/v3/search", params={"query": query}, timeout=8)
+        r.raise_for_status()
+        return [{"symbol": c.get("symbol","").upper(), "name": c.get("name",""), "id": c.get("id",""), "type":"crypto"}
+                for c in r.json().get("coins", [])[:8]]
+    except Exception:
+        return []
+
+@app.get("/api/search")
+def search(q: str, type: Optional[str] = None):
+    q = (q or "").strip()
+    if len(q) < 1:
+        return []
+    if type == "crypto":
+        return coingecko_search(q)
+    res = yahoo_search(q)
+    if type is None:
+        res = res + coingecko_search(q)[:3]
+    return res
+
 def fetch_stock(symbol: str):
-    # Yahoo Finance chart endpoint
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
-    params = {"interval": "1d", "range": "1d"}
-    r = requests.get(url, params=params, headers={"User-Agent":"Mozilla/5.0"}, timeout=10)
-    r.raise_for_status()
-    j = r.json()
-    meta = j["chart"]["result"][0]["meta"]
-    price = meta.get("regularMarketPrice")
-    prev = meta.get("chartPreviousClose") or meta.get("previousClose") or price
-    change = ((price - prev) / prev * 100) if prev else 0
-    currency = meta.get("currency", "USD")
-    return {"symbol": symbol.upper(), "price": price, "change": change, "currency": currency}
+    symbol = symbol.upper().strip()
+    last_err = None
+    for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
+        try:
+            url = f"https://{host}/v8/finance/chart/{symbol}"
+            r = requests.get(url, params={"interval": "1d", "range": "5d"},
+                             headers={"User-Agent":"Mozilla/5.0"}, timeout=10)
+            r.raise_for_status()
+            r.encoding = "utf-8"
+            j = r.json()
+            result = (j.get("chart") or {}).get("result")
+            if not result:
+                last_err = "símbolo não encontrado"
+                continue
+            meta = result[0]["meta"]
+            price = meta.get("regularMarketPrice")
+            prev = meta.get("chartPreviousClose") or meta.get("previousClose") or price
+            change = ((price - prev) / prev * 100) if prev else 0
+            currency = meta.get("currency", "USD")
+            name = meta.get("longName") or meta.get("shortName") or ""
+            return {"symbol": symbol, "name": name, "price": price, "change": change, "currency": currency}
+        except Exception as e:
+            last_err = str(e)
+    suggestion = None
+    hits = yahoo_search(symbol)
+    for h in hits:
+        if h["type"] == "stock":
+            suggestion = h["symbol"]
+            break
+    return {"symbol": symbol, "price": None, "change": 0, "currency": "",
+            "error": "Símbolo não encontrado", "suggestion": suggestion}
 
 def fetch_crypto(symbol: str):
-    # symbol expected like BTC, ETH; map to coingecko ids via simple search-less map + fallback
-    sym = symbol.lower()
-    mapping = {
-        "btc":"bitcoin","eth":"ethereum","sol":"solana","bnb":"binancecoin","xrp":"ripple",
-        "ada":"cardano","doge":"dogecoin","usdt":"tether","usdc":"usd-coin","brl":"brazilian-real"
-    }
-    cid = mapping.get(sym, sym)
-    url = "https://api.coingecko.com/api/v3/simple/price"
-    params = {"ids": cid, "vs_currencies": "usd,brl", "include_24hr_change": "true"}
-    r = requests.get(url, params=params, timeout=10)
-    r.raise_for_status()
-    j = r.json()
-    if cid not in j:
-        # try as id directly with symbol search not available; return basic
-        return {"symbol": symbol.upper(), "price": None, "change": 0, "currency": "USD", "error": "não encontrado"}
-    d = j[cid]
-    return {"symbol": symbol.upper(), "price": d.get("usd"), "price_brl": d.get("brl"), "change": d.get("usd_24h_change") or 0, "currency": "USD"}
+    sym = symbol.lower().strip()
+    cid = CRYPTO_MAP.get(sym, sym)
+    try:
+        r = requests.get("https://api.coingecko.com/api/v3/simple/price",
+                         params={"ids": cid, "vs_currencies": "usd,brl", "include_24hr_change": "true"}, timeout=10)
+        r.raise_for_status()
+        j = r.json()
+        if cid in j:
+            d = j[cid]
+            return {"symbol": symbol.upper(), "price": d.get("usd"), "price_brl": d.get("brl"),
+                    "change": d.get("usd_24h_change") or 0, "currency": "USD"}
+    except Exception:
+        pass
+    q = fetch_stock(symbol.upper().strip() + "-USD")
+    if q.get("price") is not None:
+        q["symbol"] = symbol.upper()
+        q.pop("error", None)
+        q.pop("suggestion", None)
+        try:
+            brl = fetch_stock("BRL=X")
+            if brl.get("price"):
+                q["price_brl"] = q["price"] * brl["price"]
+        except Exception:
+            pass
+        return q
+    suggestion = None
+    for c in coingecko_search(symbol):
+        if c.get("id"):
+            suggestion = c["symbol"]
+            break
+    return {"symbol": symbol.upper(), "price": None, "change": 0, "currency": "USD",
+            "error": "Moeda não encontrada", "suggestion": suggestion}
 
 @app.get("/api/quotes")
 def quotes():
@@ -258,18 +349,15 @@ def quotes():
     conn.close()
     out = []
     for it in items:
-        try:
-            if it["type"] == "crypto":
-                q = fetch_crypto(it["symbol"])
-            else:
-                q = fetch_stock(it["symbol"])
-            q["id"] = it["id"]
-            q["type"] = it["type"]
-            q["quantity"] = it["quantity"]
-            q["total"] = (q.get("price") or 0) * (it["quantity"] or 0)
-            out.append(q)
-        except Exception as e:
-            out.append({"id": it["id"], "type": it["type"], "symbol": it["symbol"], "quantity": it["quantity"], "price": None, "change": 0, "currency": "", "total": 0, "error": str(e)[:120]})
+        if it["type"] == "crypto":
+            q = fetch_crypto(it["symbol"])
+        else:
+            q = fetch_stock(it["symbol"])
+        q["id"] = it["id"]
+        q["type"] = it["type"]
+        q["quantity"] = it["quantity"]
+        q["total"] = (q.get("price") or 0) * (it["quantity"] or 0)
+        out.append(q)
     return out
 
 @app.get("/api/summary")

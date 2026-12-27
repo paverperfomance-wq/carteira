@@ -96,11 +96,16 @@
                   <option value="crypto">Cripto — ex: BTC, ETH, SOL</option>
                 </select>
               </label>
-              <label>Símbolo<input type="text" name="symbol" placeholder="PETR4.SA ou BTC" required></label>
+              <label>Símbolo (digite para buscar)
+                <div class="autocomplete">
+                  <input type="text" name="symbol" placeholder="PETR4, AAPL, BTC..." autocomplete="off" required>
+                  <div id="symbolSuggest" class="suggest"></div>
+                </div>
+              </label>
               <label>Quantidade<input type="number" name="quantity" step="any" min="0" value="0"></label>
               <button class="btn" type="submit">+ Adicionar</button>
             </form>
-            <p class="muted small mt">Ações usam Yahoo Finance (B3 use sufixo <code>.SA</code>). Cripto usa CoinGecko (USD/BRL). Atualização automática a cada 30s.</p>
+            <p class="muted small mt">Busque pelo nome ou código: ações B3 (ex.: <code>PETR4.SA</code>), EUA (<code>AAPL</code>) ou cripto (<code>BTC</code>). Atualização automática a cada 30s.</p>
           </div>
           <div class="card">
             <div class="card-head"><h3>Cotações em tempo real</h3><span class="pill live-pill"><span class="dot-live"></span>AO VIVO</span></div>

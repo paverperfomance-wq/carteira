@@ -164,9 +164,10 @@ async function loadQuotes() {
         ? (q.price!=null ? USD(q.price) + (q.price_brl!=null?`<div class="muted small">${BRL(q.price_brl)}</div>`:'') : '<span class="muted">—</span>')
         : (q.price!=null ? `${q.currency==='BRL'?BRL(q.price):USD(q.price)} <span class="muted small">${esc(q.currency||'')}</span>` : '<span class="muted">—</span>');
       const total = q.type==='crypto' ? USD(q.total||0) : (q.currency==='BRL'?BRL(q.total||0):USD(q.total||0));
+      const err = q.error ? `<div class="muted small">${esc(q.error)}${q.suggestion ? ` — <span class="suggestion-link" onclick="fixWatch(${q.id},'${esc(q.suggestion)}','${esc(q.type)}')">corrigir para ${esc(q.suggestion)}</span>` : ''}</div>` : '';
       return `<tr>
         <td><span class="badge ${q.type}">${q.type==='crypto'?'Cripto':'Ação'}</span></td>
-        <td><strong>${esc(q.symbol)}</strong>${q.error?`<div class="muted small">${esc(q.error)}</div>`:''}</td>
+        <td><strong>${esc(q.symbol)}</strong>${q.name?`<div class="muted small">${esc(q.name)}</div>`:''}${err}</td>
         <td class="num">${q.quantity||0}</td>
         <td class="num">${price}</td>
         <td class="num ${cls}">${change>=0?'+':''}${pct(change)}</td>
@@ -185,11 +186,54 @@ async function loadQuotes() {
     $('#lastUpdate').textContent = 'Erro ao atualizar cotações';
   }
 }
+async function fixWatch(id, symbol, type) {
+  const list = await api('/api/watchlist');
+  const it = list.find(x => x.id === id);
+  if (!it) return;
+  await api('/api/watchlist/'+id, {method:'PUT', body:JSON.stringify({type, symbol, quantity:it.quantity||0})});
+  toast('Corrigido para ' + symbol);
+  loadQuotes();
+}
+
+const symInput = $('#watchForm [name="symbol"]');
+const suggestBox = $('#symbolSuggest');
+let suggestTimer = null;
+function closeSuggest(){ suggestBox.classList.remove('show'); }
+async function doSuggest() {
+  const q = symInput.value.trim();
+  if (q.length < 1) { closeSuggest(); return; }
+  const type = $('#watchForm [name="type"]').value;
+  try {
+    const res = await api('/api/search?q=' + encodeURIComponent(q) + '&type=' + encodeURIComponent(type));
+    if (!res.length) { closeSuggest(); return; }
+    suggestBox.innerHTML = res.map((r,i) => `
+      <div class="suggest-item" data-i="${i}">
+        <div><span class="sym">${esc(r.symbol)}</span> <span class="nm">${esc(r.name)}</span></div>
+        <span class="tp">${esc(r.exchange || r.type)}</span>
+      </div>`).join('');
+    suggestBox.querySelectorAll('.suggest-item').forEach(el => {
+      el.addEventListener('mousedown', ev => {
+        ev.preventDefault();
+        const r = res[Number(el.dataset.i)];
+        symInput.value = r.symbol;
+        $('#watchForm [name="type"]').value = r.type === 'crypto' ? 'crypto' : 'stock';
+        closeSuggest();
+      });
+    });
+    suggestBox.classList.add('show');
+  } catch(e) { closeSuggest(); }
+}
+symInput.addEventListener('input', () => { clearTimeout(suggestTimer); suggestTimer = setTimeout(doSuggest, 250); });
+symInput.addEventListener('focus', doSuggest);
+symInput.addEventListener('blur', () => setTimeout(closeSuggest, 150));
+
 $('#watchForm').addEventListener('submit', async e => {
   e.preventDefault();
   const f=e.target;
-  await api('/api/watchlist',{method:'POST', body:JSON.stringify({type:f.type.value, symbol:f.symbol.value, quantity:parseFloat(f.quantity.value||0)})});
-  f.symbol.value=''; f.quantity.value=0;
+  const sym = f.symbol.value.trim().toUpperCase();
+  const bodiesym = sym.endsWith('-USD') ? sym.slice(0,-4) : sym;
+  await api('/api/watchlist',{method:'POST', body:JSON.stringify({type:f.type.value, symbol:bodiesym, quantity:parseFloat(f.quantity.value||0)})});
+  f.symbol.value=''; f.quantity.value=0; closeSuggest();
   toast('Ativo adicionado'); loadQuotes();
 });
 async function delWatch(id){ await api('/api/watchlist/'+id,{method:'DELETE'}); loadQuotes(); }
