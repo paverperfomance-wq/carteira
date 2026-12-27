@@ -76,6 +76,9 @@ curl -X POST http://127.0.0.1:PORT/api/watchlist -H "Content-Type: application/j
 # Listar watchlist
 curl http://127.0.0.1:PORT/api/watchlist
 
+# Buscar símbolos (autocomplete de ações e cripto)
+curl "http://127.0.0.1:PORT/api/search?q=PETR4"
+
 # Cotações em tempo real
 curl http://127.0.0.1:PORT/api/quotes
 
